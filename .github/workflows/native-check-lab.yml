@@ -1,0 +1,35 @@
+name: Isolated native check test
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened]
+permissions: {}
+concurrency:
+  group: native-synthetic-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    name: Native synthetic review gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Evaluate synthetic fixture only
+        env:
+          FIXTURE_STATE: ${{ github.event.pull_request.title }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "crgasparoto-br/native-check-suite-lab-20261216"
+          test "$HEAD_REPO" = "$GITHUB_REPOSITORY"
+          test "$HEAD_REF" = "fixture"
+          if [[ "$FIXTURE_STATE" == "fixture: approved" ]]; then
+            echo "Synthetic positive fixture."
+          elif [[ "$FIXTURE_STATE" == "fixture: revoked" ]]; then
+            echo "Synthetic revoked fixture: denied."
+            exit 1
+          else
+            echo "Synthetic missing fixture: denied."
+            exit 1
+          fi
